@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI情报增量简报机器人 - LangGraph 状态图</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 8px;
+    font-size: 24px;
+    color: #e0e0ff;
+  }
+  .subtitle {
+    text-align: center;
+    color: #888;
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: #16213e;
+    border-radius: 16px;
+    padding: 30px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .mermaid {
+    display: flex;
+    justify-content: center;
+  }
+  .legend {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #aaa;
+  }
+  .legend-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+  .legend-dot.task { background: #4fc3f7; }
+  .legend-dot.agent { background: #ff8a65; }
+  .legend-dot.plugin { background: #81c784; }
+  .legend-dot.state { background: #ba68c8; }
+  .legend-dot.end { background: #ef5350; }
+
+  .node-detail {
+    margin-top: 30px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+  }
+  .node-card {
+    background: #1a1a2e;
+    border: 1px solid #2a2a4e;
+    border-radius: 10px;
+    padding: 14px 16px;
+    transition: border-color 0.2s;
+  }
+  .node-card:hover { border-color: #4fc3f7; }
+  .node-card .idx {
+    display: inline-block;
+    width: 24px; height: 24px;
+    line-height: 24px;
+    text-align: center;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    margin-right: 8px;
+  }
+  .node-card .name { font-weight: bold; font-size: 14px; }
+  .node-card .desc { font-size: 12px; color: #888; margin-top: 4px; }
+  .node-card .io { font-size: 11px; color: #66bb6a; margin-top: 4px; }
+  .node-card .tag {
+    display: inline-block;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-top: 6px;
+  }
+  .tag-task { background: #4fc3f720; color: #4fc3f7; }
+  .tag-agent { background: #ff8a6520; color: #ff8a65; }
+  .tag-plugin { background: #81c78420; color: #81c784; }
+</style>
+</head>
+<body>
+
+<h1>🤖 AI情报增量简报机器人</h1>
+<p class="subtitle">LangGraph 状态图 — 10个节点串行管道</p>
+
+<div class="container">
+  <div class="mermaid">
+graph TB
+    %% 样式定义
+    classDef task fill:#4fc3f7,stroke:#0288d1,color:#000,stroke-width:1px
+    classDef agent fill:#ff8a65,stroke:#e64a19,color:#000,stroke-width:2px
+    classDef plugin fill:#81c784,stroke:#388e3c,color:#000,stroke-width:1px
+    classDef state fill:#ba68c8,stroke:#7b1fa2,color:#fff,stroke-width:1px
+    classDef endpoint fill:#ef5350,stroke:#c62828,color:#fff,stroke-width:2px
+    classDef io fill:#ffd54f,stroke:#f9a825,color:#000
+
+    %% 入口
+    START([📥 用户输入: idea]):::io --> N1
+
+    %% 节点定义
+    N1["① generate_queries<br/>────────────<br/>生成日期+8个<br/>AI搜索关键词"]:::task
+    N2["② search_plugin<br/>────────────<br/>批量搜索8个主题<br/>返回搜索结果列表"]:::plugin
+    N3["③ process_search<br/>────────────<br/>提取去重URL(≤15个)<br/>+ 生成搜索摘要"]:::task
+    N4["④ browse_plugin<br/>────────────<br/>批量浏览15个URL<br/>提取核心内容(2k字/个)"]:::plugin
+    N5["⑤ concat_content<br/>────────────<br/>拼接浏览内容<br/>+ 搜索摘要 → 原始情报"]:::task
+    N6["⑥ feishu_query<br/>────────────<br/>查询飞书多维表格<br/>获取历史简报记录"]:::plugin
+    N7["⑦ extract_history<br/>────────────<br/>从历史记录提取<br/>上一次简报内容"]:::task
+    N8["⑧ generate_brief<br/>────────────<br/>🧠 调用豆包大模型<br/>生成增量简报"]:::agent
+    N9["⑨ feishu_send_message<br/>────────────<br/>通过飞书Webhook<br/>发送Markdown简报"]:::plugin
+    N10["⑩ feishu_add_record<br/>────────────<br/>将简报写入<br/>飞书多维表格"]:::plugin
+
+    END_NODE([📤 输出: brief_content<br/>+ send/add 结果]):::endpoint
+
+    %% 连线
+    N1 --> N2
+    N2 --> N3
+    N3 --> N4
+    N4 --> N5
+    N5 --> N6
+    N6 --> N7
+    N7 --> N8
+    N8 --> N9
+    N9 --> N10
+    N10 --> END_NODE
+
+    %% 数据流标注
+    N1 -.->|"queries: List[str]"| N2
+    N2 -.->|"search_results: List[dict]"| N3
+    N3 -.->|"top_urls + search_summary"| N4
+    N4 -.->|"browse_results: List[dict]"| N5
+    N5 -.->|"raw_intel: str"| N6
+    N6 -.->|"history_record: dict"| N7
+    N7 -.->|"previous_brief: str"| N8
+    N8 -.->|"brief_content: str"| N9
+    N9 -.->|"feishu_send_result"| N10
+  </div>
+
+  <!-- 图例 -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot task"></div> Task 节点（纯逻辑/数据转换）</div>
+    <div class="legend-item"><div class="legend-dot plugin"></div> Plugin 节点（外部集成调用）</div>
+    <div class="legend-item"><div class="legend-dot agent"></div> Agent 节点（大模型调用）</div>
+  </div>
+</div>
+
+<!-- 节点详情卡片 -->
+<div class="node-detail">
+  <div class="node-card">
+    <span class="idx" style="background:#4fc3f720;color:#4fc3f7">1</span>
+    <span class="name">generate_queries</span>
+    <span class="tag tag-task">task</span>
+    <div class="desc">根据当前日期生成8个预设搜索主题（HuggingFace/GitHub/OpenAI/Anthropic/DeepMind/SemiAnalysis/vLLM/LLM Reasoning）</div>
+    <div class="io">输入: idea → 输出: query_date, queries</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#81c78420;color:#81c784">2</span>
+    <span class="name">search_plugin</span>
+    <span class="tag tag-plugin">plugin</span>
+    <div class="desc">批处理搜索8个主题，本地用DuckDuckGo、云端用Coze搜索SDK</div>
+    <div class="io">输入: queries → 输出: search_results</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#4fc3f720;color:#4fc3f7">3</span>
+    <span class="name">process_search</span>
+    <span class="tag tag-task">task</span>
+    <div class="desc">URL去重（最多15个）+ 生成搜索摘要（限30条，每条200字符）</div>
+    <div class="io">输入: search_results → 输出: top_urls, search_summary</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#81c78420;color:#81c784">4</span>
+    <span class="name">browse_plugin</span>
+    <span class="tag tag-plugin">plugin</span>
+    <div class="desc">批量浏览15个URL，每个页面提取最多2000字符内容</div>
+    <div class="io">输入: top_urls → 输出: browse_results</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#4fc3f720;color:#4fc3f7">5</span>
+    <span class="name">concat_content</span>
+    <span class="tag tag-task">task</span>
+    <div class="desc">将浏览内容与搜索摘要拼接成结构化的"原始情报"文本</div>
+    <div class="io">输入: browse_results+search_summary → 输出: raw_intel</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#81c78420;color:#81c784">6</span>
+    <span class="name">feishu_query</span>
+    <span class="tag tag-plugin">plugin</span>
+    <div class="desc">调用飞书API查询多维表格，获取最近一条历史简报记录</div>
+    <div class="io">输入: - → 输出: history_record</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#4fc3f720;color:#4fc3f7">7</span>
+    <span class="name">extract_history</span>
+    <span class="tag tag-task">task</span>
+    <div class="desc">从历史记录字段中提取简报内容（支持多个字段名兼容）</div>
+    <div class="io">输入: history_record → 输出: previous_brief</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#ff8a6520;color:#ff8a65">8</span>
+    <span class="name">generate_brief 🧠</span>
+    <span class="tag tag-agent">agent</span>
+    <div class="desc">调用豆包大模型（doubao-seed-1-8），Jinja2渲染提示词，生成4段式增量简报</div>
+    <div class="io">输入: raw_intel+previous_brief → 输出: brief_content</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#81c78420;color:#81c784">9</span>
+    <span class="name">feishu_send_message</span>
+    <span class="tag tag-plugin">plugin</span>
+    <div class="desc">通过飞书自定义机器人Webhook发送Markdown格式简报消息</div>
+    <div class="io">输入: brief_content → 输出: feishu_send_result</div>
+  </div>
+
+  <div class="node-card">
+    <span class="idx" style="background:#81c78420;color:#81c784">10</span>
+    <span class="name">feishu_add_record</span>
+    <span class="tag tag-plugin">plugin</span>
+    <div class="desc">将简报新增为飞书多维表格中的一条记录（含日期+内容）</div>
+    <div class="io">输入: brief_content+query_date → 输出: feishu_add_result</div>
+  </div>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      fontSize: '14px',
+    },
+    flowchart: {
+      useMaxWidth: true,
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 20,
+    }
+  });
+</script>
+
+</body>
+</html>
